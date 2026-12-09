@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#183b56">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Mein Notenbuch</title>
+<title>Mein digitales Notenbuch</title>
 <style>
 :root{--blue:#183b56;--pale:#edf3f7;--line:#d7e0e7;--green:#176b4b;--red:#a33b36}
 *{box-sizing:border-box}body{margin:0;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f5f7f9;color:#17232d;padding-bottom:env(safe-area-inset-bottom)}
@@ -17,11 +17,11 @@ button{cursor:pointer}button.primary{background:var(--blue);color:white;border-c
 .tabs button{padding:10px 4px;font-size:13px}.tabs button.active{background:var(--blue);color:white;border-color:var(--blue)}
 .panel{display:none}.panel.active{display:block}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px;box-shadow:0 1px 3px #1020300a}
 h2{font-size:18px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}.muted{color:#60717e;font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1;min-width:0}.row .fit{flex:0 0 auto}
-input,select,textarea{width:100%;margin:4px 0 8px}textarea{min-height:110px;resize:vertical}.student{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #edf0f2}.student:last-child{border:0}.student .name{flex:1;overflow-wrap:anywhere}
+input,select,textarea{width:100%;margin:4px 0 8px}textarea{min-height:110px;resize:vertical}.student{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #edf0f2}.student:last-child{border:0}.student .name{flex:1;overflow-wrap:anywhere}.student-info{flex:1;min-width:0}.summary{display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:5px;color:#60717e;font-size:12px}.summary b{color:#183b56}
 .symbols{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.symbols button{font-size:20px;font-weight:700;padding:13px 2px}
 .grade{font-size:26px;font-weight:700;color:var(--blue)}.pill{display:inline-block;background:var(--pale);border-radius:30px;padding:5px 9px;font-size:13px;margin:2px}
 .danger{color:var(--red)}.hidden{display:none!important}.notice{background:#fff8e6;border:1px solid #f0dfae;border-radius:12px;padding:12px;font-size:13px;line-height:1.45}
-label{font-size:14px;font-weight:600;display:block;margin-top:6px}
+label{font-size:14px;font-weight:600;display:block;margin-top:6px}.ocr-progress{height:8px;background:#e6edf2;border-radius:20px;overflow:hidden;margin:8px 0}.ocr-progress div{height:100%;width:0;background:var(--green);transition:width .2s}
 @media(min-width:600px){main{padding:20px}.tabs button{font-size:15px}}
 </style>
 </head>
@@ -36,7 +36,14 @@ label{font-size:14px;font-weight:600;display:block;margin-top:6px}
 </div>
 <section id="students" class="panel active">
 <div class="card"><h2>Klassen verwalten</h2><div class="row"><input id="newClass" placeholder="z. B. 6a"><button class="primary fit" id="addClass">Klasse anlegen</button></div><div class="muted">Die Daten bleiben auf diesem Gerät im Browser gespeichert.</div></div>
-<div class="card"><h2>Schüler hinzufügen</h2><div class="row"><input id="newStudent" placeholder="Name oder Kürzel"><button class="primary fit" id="addStudent">Hinzufügen</button></div><h3>Klassenliste aus Foto übernehmen</h3><p class="muted">Auf dem iPhone Foto in „Fotos“ öffnen → Text im Bild gedrückt halten → Namen markieren und kopieren → hier einfügen. Am besten ein Name pro Zeile.</p><textarea id="bulkNames" placeholder="Namen hier einfügen – ein Name pro Zeile"></textarea><button class="primary" id="importNames">Namen übernehmen</button></div>
+<div class="card"><h2>Schüler hinzufügen</h2><div class="row"><input id="newStudent" placeholder="Name oder Kürzel"><button class="primary fit" id="addStudent">Hinzufügen</button></div><h3>Klassenliste direkt fotografieren</h3>
+<p class="muted">Fotografiere eine gedruckte oder handschriftliche Liste. Die Texterkennung läuft auf deinem Gerät. Prüfe die erkannten Namen vor dem Übernehmen.</p>
+<label for="classPhoto">Foto aufnehmen oder Bild auswählen</label>
+<input id="classPhoto" type="file" accept="image/*" capture="environment">
+<div id="ocrStatus" class="muted" aria-live="polite">Noch kein Foto ausgewählt.</div>
+<div id="ocrProgress" class="ocr-progress hidden"><div id="ocrProgressBar"></div></div>
+<textarea id="bulkNames" placeholder="Erkannte Namen erscheinen hier – bitte prüfen und bei Bedarf korrigieren."></textarea>
+<button class="primary" id="importNames">Namen in diese Klasse übernehmen</button></div>
 <div class="card"><h2>Schülerliste</h2><div id="studentList"></div></div>
 </section>
 <section id="participation" class="panel">
@@ -61,10 +68,12 @@ label{font-size:14px;font-weight:600;display:block;margin-top:6px}
 <div class="card"><h2>Datensicherung</h2><div class="row"><button id="export" class="primary">Backup herunterladen</button><label class="fit small">Backup einspielen <input type="file" id="backupFile" accept="application/json"></label></div><p class="muted">Sichere regelmäßig eine Backup-Datei und bewahre sie geschützt auf.</p></div>
 <div class="notice">Datenschutz: Die Daten werden lokal im Speicher dieses Browsers abgelegt und nicht absichtlich an einen Server übertragen. Sie sind dadurch aber nicht verschlüsselt und nicht durch Face ID geschützt. Beim Löschen von Safari-Websitedaten können sie verloren gehen. Verwende nur Daten, deren Nutzung nach den Datenschutzvorgaben deiner Schule zulässig ist. Auch Kürzel können personenbezogene Daten sein, wenn sie zugeordnet werden können.</div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='notenbuch_local_v3';
 let db=load();
+let selectedStudentId='';
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{classes:[],active:null}}catch(e){return {classes:[],active:null}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function cls(){return db.classes.find(c=>c.id===db.active)}
@@ -78,53 +87,118 @@ function dateNow(){return new Date().toISOString().slice(0,10)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function symbolValue(s){return {'++':1,'+':2,'0':3,'−':4,'−−':5}[s]}
 function periodData(s){if(!s.data)s.data={};if(!s.data[period()])s.data[period()]={participation:[],manual:'',practice:[],absences:[]};return s.data[period()]}
+function emptyPeriod(){return {participation:[],manual:'',practice:[],absences:[]}}
+function displayData(s){
+ if(!s)return emptyPeriod();
+ if(period()!=='YEAR')return s.data?.[period()]||emptyPeriod();
+ const h1=s.data?.H1||emptyPeriod(),h2=s.data?.H2||emptyPeriod(),yr=s.data?.YEAR||emptyPeriod();
+ const manuals=[h1.manual,h2.manual].filter(Boolean).map(Number);
+ return {
+  participation:[...(h1.participation||[]),...(h2.participation||[]),...(yr.participation||[])],
+  practice:[...(h1.practice||[]),...(h2.practice||[]),...(yr.practice||[])],
+  absences:[...(h1.absences||[]),...(h2.absences||[]),...(yr.absences||[])],
+  manual:yr.manual|| (manuals.length?(manuals.reduce((a,b)=>a+b,0)/manuals.length).toString():'')
+ };
+}
+function studentSummary(s){
+ const d=displayData(s),a=d.practice||[],avg=a.length?a.reduce((n,e)=>n+Number(e.grade),0)/a.length:null;
+ const manual=d.manual?Number(d.manual):null,final=manual!==null&&avg!==null?(manual*2+avg)/3:null;
+ const absent=d.absences||[];
+ return `<span class="summary"><span>Mitarbeit: <b>${manual??'–'}</b></span><span>Praxis: <b>${avg===null?'–':avg.toFixed(1)}</b></span><span>Fehlzeiten: <b>${absent.length} (${absent.filter(e=>e.status==='unexcused').length} u.)</b></span><span>Zeugnis: <b>${final===null?'–':final.toFixed(1)}</b></span></span>`;
+}
 function render(){
  let c=cls();$('classSelect').innerHTML=db.classes.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')||'<option value="">Keine Klasse</option>';
  if(c)$('classSelect').value=c.id;
  const ids=['partStudent','practiceStudent','absenceStudent','reportStudent'];
- ids.forEach(id=>{let old=$(id).value;$(id).innerHTML=(c?.students||[]).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">Keine Schüler</option>';if(c?.students.some(s=>s.id===old))$(id).value=old});
- $('studentList').innerHTML=(c?.students||[]).map(s=>`<div class="student"><span class="name">${esc(s.name)}</span><button class="small danger" data-del-student="${s.id}">Löschen</button></div>`).join('')||'<p class="muted">Noch keine Schüler angelegt.</p>';
+ ids.forEach(id=>{$(id).innerHTML=(c?.students||[]).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">Keine Schüler</option>';if(c?.students.some(s=>s.id===selectedStudentId))$(id).value=selectedStudentId;else if(c?.students.length){selectedStudentId=c.students[0].id;$(id).value=selectedStudentId}});
+ $('studentList').innerHTML=(c?.students||[]).map(s=>`<div class="student"><div class="student-info"><div class="name"><b>${esc(s.name)}</b></div>${studentSummary(s)}</div><button class="small danger" data-del-student="${s.id}">Löschen</button></div>`).join('')||'<p class="muted">Noch keine Schüler angelegt.</p>';
  renderParticipation();renderPractice();renderAbsences();renderReport();
 }
 function renderParticipation(){
  let s=getStudent(selected('partStudent'));if(!s){$('partSummary').innerHTML='';$('partEntries').innerHTML='';$('manualGrade').value='';return}
- let d=periodData(s),entries=d.participation,avg=entries.length?(entries.reduce((a,e)=>a+symbolValue(e.symbol),0)/entries.length).toFixed(2):'–';
+ let d=displayData(s),entries=d.participation,avg=entries.length?(entries.reduce((a,e)=>a+symbolValue(e.symbol),0)/entries.length).toFixed(2):'–';
  $('partSummary').innerHTML=`<p>Symbol-Durchschnitt: <span class="grade">${avg}</span></p><p>${['++','+','0','−','−−'].map(sym=>`<span class="pill">${sym}: ${entries.filter(e=>e.symbol===sym).length}</span>`).join('')}</p>`;
  $('manualGrade').value=d.manual||'';
  $('partEntries').innerHTML=entries.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · <b>${esc(e.symbol)}</b></span><button class="small danger" data-delete="participation" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Noch keine Einträge.</p>';
 }
 function renderPractice(){
  let s=getStudent(selected('practiceStudent'));if(!s){$('practiceEntries').innerHTML='';return}
- let a=periodData(s).practice,avg=a.length?(a.reduce((n,e)=>n+Number(e.grade),0)/a.length).toFixed(2):'–';
+ let a=displayData(s).practice,avg=a.length?(a.reduce((n,e)=>n+Number(e.grade),0)/a.length).toFixed(2):'–';
  $('practiceEntries').innerHTML=`<p>Durchschnitt: <span class="grade">${avg}</span> <span class="muted">(${a.length} Noten, gleich gewichtet)</span></p>`+a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${esc(e.title)} · <b>Note ${e.grade}</b></span><button class="small danger" data-delete="practice" data-id="${e.id}">Entfernen</button></div>`).join('');
 }
 function renderAbsences(){
  let s=getStudent(selected('absenceStudent'));if(!s){$('absenceEntries').innerHTML='';return}
- let a=periodData(s).absences;
+ let a=displayData(s).absences;
  $('absenceEntries').innerHTML=a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${e.status==='excused'?'Entschuldigt':'Unentschuldigt'} ${e.note?'· '+esc(e.note):''}</span><button class="small danger" data-delete="absences" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Keine Fehlzeiten eingetragen.</p>';
 }
 function renderReport(){
  let s=getStudent(selected('reportStudent'));if(!s){$('report').innerHTML='<p class="muted">Bitte zuerst Schüler anlegen.</p>';return}
- let d=periodData(s),a=d.practice,avg=a.length?a.reduce((n,e)=>n+Number(e.grade),0)/a.length:null,manual=d.manual?Number(d.manual):null;
+ let d=displayData(s),a=d.practice,avg=a.length?a.reduce((n,e)=>n+Number(e.grade),0)/a.length:null,manual=d.manual?Number(d.manual):null;
  let final=manual!==null&&avg!==null?(manual*2+avg)/3:null;
  $('report').innerHTML=`<p>Mitarbeitsnote: <b>${manual??'Noch offen'}</b></p><p>Praxisdurchschnitt: <b>${avg===null?'Noch offen':avg.toFixed(2)}</b></p><p>Fehlzeiten: <b>${d.absences.length}</b> (${d.absences.filter(e=>e.status==='unexcused').length} unentschuldigt)</p><p>Zeugnisnote: <span class="grade">${final===null?'–':final.toFixed(1)}</span></p>`;
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))}));
 $('addClass').onclick=()=>{let name=$('newClass').value.trim();if(!name)return;let c={id:makeId(),name,students:[]};db.classes.push(c);db.active=c.id;$('newClass').value='';save()};
-$('classSelect').onchange=e=>{db.active=e.target.value;save()};
+$('classSelect').onchange=e=>{db.active=e.target.value;selectedStudentId=cls()?.students[0]?.id||'';save()};
 $('addStudent').onclick=()=>{let c=cls(),name=$('newStudent').value.trim();if(!c||!name)return;c.students.push({id:makeId(),name,data:{}});$('newStudent').value='';save()};
 $('importNames').onclick=()=>{let c=cls();if(!c)return;let names=$('bulkNames').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>x.replace(/^\s*\d+[\.\)\-:]\s*/,'').trim()).filter(Boolean);let existing=new Set(c.students.map(s=>s.name.toLocaleLowerCase()));let count=0;names.forEach(name=>{if(!existing.has(name.toLocaleLowerCase())){c.students.push({id:makeId(),name,data:{}});existing.add(name.toLocaleLowerCase());count++}});$('bulkNames').value='';save();alert(count+' Namen übernommen.')};
 document.querySelectorAll('[data-symbol]').forEach(b=>b.onclick=()=>{let s=getStudent(selected('partStudent'));if(!s)return;periodData(s).participation.push({id:makeId(),symbol:b.dataset.symbol,date:dateNow()});save()});
 $('saveManual').onclick=()=>{let s=getStudent(selected('partStudent'));if(!s)return;periodData(s).manual=$('manualGrade').value;save()};
 $('addPractice').onclick=()=>{let s=getStudent(selected('practiceStudent')),grade=$('practiceGrade').value;if(!s||!grade)return;periodData(s).practice.push({id:makeId(),date:dateNow(),title:$('practiceTitle').value.trim()||'Praxis',grade:Number(grade)});$('practiceTitle').value='';$('practiceGrade').value='';save()};
 $('addAbsence').onclick=()=>{let s=getStudent(selected('absenceStudent'));if(!s)return;periodData(s).absences.push({id:makeId(),date:$('absenceDate').value||dateNow(),status:$('absenceStatus').value,note:$('absenceNote').value.trim()});$('absenceNote').value='';save()};
-['partStudent','practiceStudent','absenceStudent','reportStudent','periodSelect'].forEach(id=>$(id).onchange=render);
+['partStudent','practiceStudent','absenceStudent','reportStudent'].forEach(id=>$(id).onchange=()=>{selectedStudentId=$(id).value;['partStudent','practiceStudent','absenceStudent','reportStudent'].forEach(other=>{if($(other).value!==selectedStudentId)$(other).value=selectedStudentId});render()});
+$('periodSelect').onchange=render;
 document.addEventListener('click',e=>{let d=e.target.closest('[data-delete]');if(d){let s=getStudent(({participation:'partStudent',practice:'practiceStudent',absences:'absenceStudent'})[d.dataset.delete]||'');if(!s)return;let a=periodData(s)[d.dataset.delete];periodData(s)[d.dataset.delete]=a.filter(x=>x.id!==d.dataset.id);save();return}let del=e.target.closest('[data-del-student]');if(del&&confirm('Schüler wirklich löschen?')){let c=cls();c.students=c.students.filter(s=>s.id!==del.dataset.delStudent);save()}});
 $('export').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='notenbuch-backup-'+dateNow()+'.json';a.click();URL.revokeObjectURL(url)};
 $('backupFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.classes))throw Error();if(confirm('Vorhandene Daten durch Backup ersetzen?')){db=x;save();alert('Backup eingespielt.')}}catch(err){alert('Die Datei ist kein gültiges Notenbuch-Backup.')}e.target.value=''};
 $('absenceDate').value=dateNow();
+
+// Foto-Klassenliste: Tesseract lädt die OCR-Engine bei Bedarf; das Foto selbst
+// wird im Browser auf dem Gerät verarbeitet und nicht an einen OCR-Server gesendet.
+$('classPhoto').addEventListener('change', async e => {
+  const file=e.target.files && e.target.files[0];
+  if(!file)return;
+  if(!file.type.startsWith('image/')){$('ocrStatus').textContent='Bitte eine Bilddatei auswählen.';return;}
+  if(!window.Tesseract){
+    $('ocrStatus').textContent='Texterkennung konnte nicht geladen werden. Bitte Internetverbindung prüfen und erneut versuchen.';
+    return;
+  }
+  $('ocrProgress').classList.remove('hidden');
+  $('ocrProgressBar').style.width='0%';
+  $('ocrStatus').textContent='Foto wird gelesen … Bitte warten.';
+  try{
+    const result=await Tesseract.recognize(file,'deu',{
+      logger:m=>{
+        if(m.status){
+          const pct=Math.max(0,Math.min(100,Math.round((m.progress||0)*100)));
+          $('ocrProgressBar').style.width=pct+'%';
+          $('ocrStatus').textContent=m.status==='recognizing text'
+            ? 'Texterkennung läuft: '+pct+'%'
+            : 'OCR wird vorbereitet …';
+        }
+      }
+    });
+    const text=(result.data.text||'')
+      .replace(/\r/g,'')
+      .split('\n')
+      .map(line=>line.replace(/[|_]+/g,' ').replace(/^\s*(?:\d{1,3}\s*[.)\-:]|[-•*])\s*/,'').replace(/\s{2,}/g,' ').trim())
+      .filter(line=>line.length>1)
+      .join('\n');
+    $('bulkNames').value=text;
+    $('ocrStatus').textContent=text
+      ? 'Erkennung abgeschlossen. Bitte Namen kontrollieren und anschließend übernehmen.'
+      : 'Es wurde kein Text erkannt. Versuche ein schärferes, gut beleuchtetes Foto.';
+  }catch(err){
+    console.error(err);
+    $('ocrStatus').textContent='Die Texterkennung ist fehlgeschlagen. Bitte ein anderes Foto versuchen.';
+  }finally{
+    $('ocrProgress').classList.add('hidden');
+    $('classPhoto').value='';
+  }
+});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(!db.classes.length){let c={id:makeId(),name:'Meine Klasse',students:[]};db.classes.push(c);db.active=c.id;localStorage.setItem(KEY,JSON.stringify(db))}
+selectedStudentId=cls()?.students[0]?.id||'';
 render();
 </script>
 </body></html>
