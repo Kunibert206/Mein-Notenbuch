@@ -129,7 +129,7 @@ function renderPractice(){
 function renderAbsences(){
  let s=getStudent(selected('absenceStudent'));if(!s){$('absenceEntries').innerHTML='';return}
  let a=displayData(s).absences;
- $('absenceEntries').innerHTML=a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${e.status==='excused'?'Entschuldigt':'Unentschuldigt'} ${e.note?'· '+esc(e.note):''}</span><button class="small danger" data-delete="absences" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Keine Fehlzeiten eingetragen.</p>';
+ $('absenceEntries').innerHTML=a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${e.status==='excused'?'Entschuldigt':'Unentschuldigt'} ${e.note?'· '+esc(e.note):''}</span><button class="small" data-toggle-absence="${e.id}">${e.status==='excused'?'Als unentschuldigt markieren':'Als entschuldigt markieren'}</button><button class="small danger" data-delete="absences" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Keine Fehlzeiten eingetragen.</p>';
 }
 function renderReport(){
  let s=getStudent(selected('reportStudent'));if(!s){$('report').innerHTML='<p class="muted">Bitte zuerst Schüler anlegen.</p>';return}
@@ -148,7 +148,40 @@ $('addPractice').onclick=()=>{let s=getStudent(selected('practiceStudent')),grad
 $('addAbsence').onclick=()=>{let s=getStudent(selected('absenceStudent'));if(!s)return;periodData(s).absences.push({id:makeId(),date:$('absenceDate').value||dateNow(),status:$('absenceStatus').value,note:$('absenceNote').value.trim()});$('absenceNote').value='';save()};
 ['partStudent','practiceStudent','absenceStudent','reportStudent'].forEach(id=>$(id).onchange=()=>{selectedStudentId=$(id).value;['partStudent','practiceStudent','absenceStudent','reportStudent'].forEach(other=>{if($(other).value!==selectedStudentId)$(other).value=selectedStudentId});render()});
 $('periodSelect').onchange=render;
-document.addEventListener('click',e=>{let d=e.target.closest('[data-delete]');if(d){let s=getStudent(({participation:'partStudent',practice:'practiceStudent',absences:'absenceStudent'})[d.dataset.delete]||'');if(!s)return;let a=periodData(s)[d.dataset.delete];periodData(s)[d.dataset.delete]=a.filter(x=>x.id!==d.dataset.id);save();return}let del=e.target.closest('[data-del-student]');if(del&&confirm('Schüler wirklich löschen?')){let c=cls();c.students=c.students.filter(s=>s.id!==del.dataset.delStudent);save()}});
+function editablePeriods(s){
+ // In der Jahresansicht werden Einträge aus beiden Halbjahren und dem
+ // schuljahresweiten Bereich gemeinsam angezeigt. Änderungen müssen daher
+ // im ursprünglichen Speicherbereich vorgenommen werden.
+ const keys=period()==='YEAR'?['H1','H2','YEAR']:[period()];
+ return keys.map(k=>{if(!s.data)s.data={};if(!s.data[k])s.data[k]=emptyPeriod();return s.data[k]});
+}
+function updateEntry(s,collection,id,updater){
+ for(const bucket of editablePeriods(s)){
+  const list=bucket[collection]||[];
+  const entry=list.find(x=>x.id===id);
+  if(entry){updater(entry);return true;}
+ }
+ return false;
+}
+document.addEventListener('click',e=>{
+ let toggle=e.target.closest('[data-toggle-absence]');
+ if(toggle){
+  const s=getStudent('absenceStudent');if(!s)return;
+  updateEntry(s,'absences',toggle.dataset.toggleAbsence,entry=>{entry.status=entry.status==='excused'?'unexcused':'excused'});
+  save();return;
+ }
+ let d=e.target.closest('[data-delete]');
+ if(d){
+  let s=getStudent(({participation:'partStudent',practice:'practiceStudent',absences:'absenceStudent'})[d.dataset.delete]||'');
+  if(!s)return;
+  for(const bucket of editablePeriods(s)){
+   if(Array.isArray(bucket[d.dataset.delete]))bucket[d.dataset.delete]=bucket[d.dataset.delete].filter(x=>x.id!==d.dataset.id);
+  }
+  save();return;
+ }
+ let del=e.target.closest('[data-del-student]');
+ if(del&&confirm('Schüler wirklich löschen?')){let c=cls();c.students=c.students.filter(s=>s.id!==del.dataset.delStudent);save()}
+});
 $('export').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='notenbuch-backup-'+dateNow()+'.json';a.click();URL.revokeObjectURL(url)};
 $('backupFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.classes))throw Error();if(confirm('Vorhandene Daten durch Backup ersetzen?')){db=x;save();alert('Backup eingespielt.')}}catch(err){alert('Die Datei ist kein gültiges Notenbuch-Backup.')}e.target.value=''};
 $('absenceDate').value=dateNow();
