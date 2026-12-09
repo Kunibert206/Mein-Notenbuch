@@ -17,7 +17,7 @@ button{cursor:pointer}button.primary{background:var(--blue);color:white;border-c
 .tabs button{padding:10px 4px;font-size:13px}.tabs button.active{background:var(--blue);color:white;border-color:var(--blue)}
 .panel{display:none}.panel.active{display:block}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px;box-shadow:0 1px 3px #1020300a}
 h2{font-size:18px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}.muted{color:#60717e;font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1;min-width:0}.row .fit{flex:0 0 auto}
-input,select,textarea{width:100%;margin:4px 0 8px}textarea{min-height:110px;resize:vertical}.student{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #edf0f2}.student:last-child{border:0}.student .name{flex:1;overflow-wrap:anywhere}.student-info{flex:1;min-width:0}.summary{display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:5px;color:#60717e;font-size:12px}.summary b{color:#183b56}
+input,select,textarea{width:100%;margin:4px 0 8px}textarea{min-height:110px;resize:vertical}.student{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #edf0f2}.student:last-child{border:0}.student .name{flex:1;min-width:0;overflow-wrap:anywhere}.student button{flex:0 0 auto;white-space:nowrap}#absenceEntries .student{flex-wrap:wrap}#absenceEntries .student .name{flex-basis:100%}.student-info{flex:1;min-width:0}.summary{display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:5px;color:#60717e;font-size:12px}.summary b{color:#183b56}
 .symbols{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.symbols button{font-size:20px;font-weight:700;padding:13px 2px}
 .grade{font-size:26px;font-weight:700;color:var(--blue)}.pill{display:inline-block;background:var(--pale);border-radius:30px;padding:5px 9px;font-size:13px;margin:2px}
 .danger{color:var(--red)}.hidden{display:none!important}.notice{background:#fff8e6;border:1px solid #f0dfae;border-radius:12px;padding:12px;font-size:13px;line-height:1.45}
@@ -74,7 +74,7 @@ const $=id=>document.getElementById(id);
 const KEY='notenbuch_local_v3';
 let db=load();
 let selectedStudentId='';
-function load(){try{return JSON.parse(localStorage.getItem(KEY))||{classes:[],active:null}}catch(e){return {classes:[],active:null}}}
+function load(){try{const data=JSON.parse(localStorage.getItem(KEY))||{classes:[],active:null};(data.classes||[]).forEach(c=>(c.students||[]).forEach(s=>{s.data=s.data||{};Object.values(s.data).forEach(bucket=>{['participation','practice','absences'].forEach(k=>(bucket[k]||[]).forEach(entry=>{if(!entry.id)entry.id=makeId()}))})}));return data}catch(e){return {classes:[],active:null}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function cls(){return db.classes.find(c=>c.id===db.active)}
 function period(){return $('periodSelect').value}
@@ -119,17 +119,21 @@ function renderParticipation(){
  let d=displayData(s),entries=d.participation,avg=entries.length?(entries.reduce((a,e)=>a+symbolValue(e.symbol),0)/entries.length).toFixed(2):'–';
  $('partSummary').innerHTML=`<p>Symbol-Durchschnitt: <span class="grade">${avg}</span></p><p>${['++','+','0','−','−−'].map(sym=>`<span class="pill">${sym}: ${entries.filter(e=>e.symbol===sym).length}</span>`).join('')}</p>`;
  $('manualGrade').value=d.manual||'';
- $('partEntries').innerHTML=entries.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · <b>${esc(e.symbol)}</b></span><button class="small danger" data-delete="participation" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Noch keine Einträge.</p>';
+ $('partEntries').innerHTML=entries.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · <b>${esc(e.symbol)}</b></span><button type="button" class="small danger" data-delete="participation" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Noch keine Einträge.</p>';
+ $('partEntries').querySelectorAll('[data-delete]').forEach(btn=>btn.addEventListener('click',()=>deleteEntry('participation',btn.dataset.id,'partStudent')));
 }
 function renderPractice(){
  let s=getStudent(selected('practiceStudent'));if(!s){$('practiceEntries').innerHTML='';return}
  let a=displayData(s).practice,avg=a.length?(a.reduce((n,e)=>n+Number(e.grade),0)/a.length).toFixed(2):'–';
- $('practiceEntries').innerHTML=`<p>Durchschnitt: <span class="grade">${avg}</span> <span class="muted">(${a.length} Noten, gleich gewichtet)</span></p>`+a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${esc(e.title)} · <b>Note ${e.grade}</b></span><button class="small danger" data-delete="practice" data-id="${e.id}">Entfernen</button></div>`).join('');
+ $('practiceEntries').innerHTML=`<p>Durchschnitt: <span class="grade">${avg}</span> <span class="muted">(${a.length} Noten, gleich gewichtet)</span></p>`+a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${esc(e.title)} · <b>Note ${e.grade}</b></span><button type="button" class="small danger" data-delete="practice" data-id="${e.id}">Entfernen</button></div>`).join('');
+ $('practiceEntries').querySelectorAll('[data-delete]').forEach(btn=>btn.addEventListener('click',()=>deleteEntry('practice',btn.dataset.id,'practiceStudent')));
 }
 function renderAbsences(){
  let s=getStudent(selected('absenceStudent'));if(!s){$('absenceEntries').innerHTML='';return}
  let a=displayData(s).absences;
- $('absenceEntries').innerHTML=a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${e.status==='excused'?'Entschuldigt':'Unentschuldigt'} ${e.note?'· '+esc(e.note):''}</span><button class="small" data-toggle-absence="${e.id}">${e.status==='excused'?'Als unentschuldigt markieren':'Als entschuldigt markieren'}</button><button class="small danger" data-delete="absences" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Keine Fehlzeiten eingetragen.</p>';
+ $('absenceEntries').innerHTML=a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${e.status==='excused'?'Entschuldigt':'Unentschuldigt'} ${e.note?'· '+esc(e.note):''}</span><button type="button" class="small" data-toggle-absence="${e.id}">${e.status==='excused'?'Als unentschuldigt markieren':'Als entschuldigt markieren'}</button><button type="button" class="small danger" data-delete="absences" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Keine Fehlzeiten eingetragen.</p>';
+ $('absenceEntries').querySelectorAll('[data-toggle-absence]').forEach(btn=>btn.addEventListener('click',()=>toggleAbsence(btn.dataset.toggleAbsence)));
+ $('absenceEntries').querySelectorAll('[data-delete]').forEach(btn=>btn.addEventListener('click',()=>deleteEntry('absences',btn.dataset.id,'absenceStudent')));
 }
 function renderReport(){
  let s=getStudent(selected('reportStudent'));if(!s){$('report').innerHTML='<p class="muted">Bitte zuerst Schüler anlegen.</p>';return}
@@ -163,24 +167,26 @@ function updateEntry(s,collection,id,updater){
  }
  return false;
 }
-document.addEventListener('click',e=>{
- let toggle=e.target.closest('[data-toggle-absence]');
- if(toggle){
-  const s=getStudent('absenceStudent');if(!s)return;
-  updateEntry(s,'absences',toggle.dataset.toggleAbsence,entry=>{entry.status=entry.status==='excused'?'unexcused':'excused'});
-  save();return;
- }
- let d=e.target.closest('[data-delete]');
- if(d){
-  let s=getStudent(({participation:'partStudent',practice:'practiceStudent',absences:'absenceStudent'})[d.dataset.delete]||'');
-  if(!s)return;
-  for(const bucket of editablePeriods(s)){
-   if(Array.isArray(bucket[d.dataset.delete]))bucket[d.dataset.delete]=bucket[d.dataset.delete].filter(x=>x.id!==d.dataset.id);
+function toggleAbsence(id){
+ const s=getStudent('absenceStudent');if(!s)return;
+ const changed=updateEntry(s,'absences',id,entry=>{entry.status=entry.status==='excused'?'unexcused':'excused'});
+ if(changed)save();else alert('Der Eintrag wurde nicht gefunden. Bitte Zeitraum und Schüler prüfen.');
+}
+function deleteEntry(collection,id,selectId){
+ const s=getStudent(selectId);if(!s)return;
+ let removed=false;
+ for(const bucket of editablePeriods(s)){
+  if(Array.isArray(bucket[collection])){
+   const before=bucket[collection].length;
+   bucket[collection]=bucket[collection].filter(entry=>String(entry.id)!==String(id));
+   if(bucket[collection].length!==before)removed=true;
   }
-  save();return;
  }
- let del=e.target.closest('[data-del-student]');
- if(del&&confirm('Schüler wirklich löschen?')){let c=cls();c.students=c.students.filter(s=>s.id!==del.dataset.delStudent);save()}
+ if(removed)save();else alert('Der Eintrag wurde nicht gefunden. Bitte Zeitraum und Schüler prüfen.');
+}
+document.addEventListener('click',e=>{
+ const del=e.target.closest('[data-del-student]');
+ if(del&&confirm('Schüler wirklich löschen?')){const c=cls();c.students=c.students.filter(s=>s.id!==del.dataset.delStudent);save()}
 });
 $('export').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='notenbuch-backup-'+dateNow()+'.json';a.click();URL.revokeObjectURL(url)};
 $('backupFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.classes))throw Error();if(confirm('Vorhandene Daten durch Backup ersetzen?')){db=x;save();alert('Backup eingespielt.')}}catch(err){alert('Die Datei ist kein gültiges Notenbuch-Backup.')}e.target.value=''};
