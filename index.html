@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#183b56">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Mein Notenbuch</title>
+<style>
+:root{--blue:#183b56;--pale:#edf3f7;--line:#d7e0e7;--green:#176b4b;--red:#a33b36}
+*{box-sizing:border-box}body{margin:0;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f5f7f9;color:#17232d;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--blue);color:white;padding:18px 16px 14px;padding-top:calc(18px + env(safe-area-inset-top))}
+header h1{font-size:22px;margin:0 0 12px}.toprow{display:flex;gap:8px;flex-wrap:wrap}.toprow select{flex:1;min-width:130px}
+main{max-width:760px;margin:auto;padding:14px}.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
+button,select,input,textarea{font:inherit;border:1px solid var(--line);border-radius:10px;padding:11px;background:white;color:#17232d}
+button{cursor:pointer}button.primary{background:var(--blue);color:white;border-color:var(--blue)}button.small{padding:8px 10px;font-size:14px}
+.tabs button{padding:10px 4px;font-size:13px}.tabs button.active{background:var(--blue);color:white;border-color:var(--blue)}
+.panel{display:none}.panel.active{display:block}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px;box-shadow:0 1px 3px #1020300a}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}.muted{color:#60717e;font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1;min-width:0}.row .fit{flex:0 0 auto}
+input,select,textarea{width:100%;margin:4px 0 8px}textarea{min-height:110px;resize:vertical}.student{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #edf0f2}.student:last-child{border:0}.student .name{flex:1;overflow-wrap:anywhere}
+.symbols{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.symbols button{font-size:20px;font-weight:700;padding:13px 2px}
+.grade{font-size:26px;font-weight:700;color:var(--blue)}.pill{display:inline-block;background:var(--pale);border-radius:30px;padding:5px 9px;font-size:13px;margin:2px}
+.danger{color:var(--red)}.hidden{display:none!important}.notice{background:#fff8e6;border:1px solid #f0dfae;border-radius:12px;padding:12px;font-size:13px;line-height:1.45}
+label{font-size:14px;font-weight:600;display:block;margin-top:6px}
+@media(min-width:600px){main{padding:20px}.tabs button{font-size:15px}}
+</style>
+</head>
+<body>
+<header><h1>Mein digitales Notenbuch</h1><div class="toprow">
+<select id="classSelect" aria-label="Klasse"></select><select id="periodSelect" aria-label="Zeitraum">
+<option value="H1">1. Halbjahr (Aug–Jan)</option><option value="H2">2. Halbjahr (Feb–Jul)</option><option value="YEAR">Gesamtes Schuljahr</option></select>
+</div></header>
+<main>
+<div class="tabs">
+<button class="active" data-tab="students">Klasse</button><button data-tab="participation">Mitarbeit</button><button data-tab="practice">Praxisnoten</button><button data-tab="absences">Fehlzeiten</button>
+</div>
+<section id="students" class="panel active">
+<div class="card"><h2>Klassen verwalten</h2><div class="row"><input id="newClass" placeholder="z. B. 6a"><button class="primary fit" id="addClass">Klasse anlegen</button></div><div class="muted">Die Daten bleiben auf diesem Gerät im Browser gespeichert.</div></div>
+<div class="card"><h2>Schüler hinzufügen</h2><div class="row"><input id="newStudent" placeholder="Name oder Kürzel"><button class="primary fit" id="addStudent">Hinzufügen</button></div><h3>Klassenliste aus Foto übernehmen</h3><p class="muted">Auf dem iPhone Foto in „Fotos“ öffnen → Text im Bild gedrückt halten → Namen markieren und kopieren → hier einfügen. Am besten ein Name pro Zeile.</p><textarea id="bulkNames" placeholder="Namen hier einfügen – ein Name pro Zeile"></textarea><button class="primary" id="importNames">Namen übernehmen</button></div>
+<div class="card"><h2>Schülerliste</h2><div id="studentList"></div></div>
+</section>
+<section id="participation" class="panel">
+<div class="card"><h2>Mitarbeit erfassen</h2><label>Schüler</label><select id="partStudent"></select><div class="symbols">
+<button data-symbol="++">++</button><button data-symbol="+">+</button><button data-symbol="0">0</button><button data-symbol="−">−</button><button data-symbol="−−">−−</button></div>
+<p class="muted">Wertung: ++ = 1 · + = 2 · 0 = 3 · − = 4 · −− = 5</p><div id="partSummary"></div></div>
+<div class="card"><h2>Festgelegte Mitarbeitsnote</h2><p class="muted">Der Symbol-Durchschnitt ist nur eine Orientierung. Die Zeugnisnote der Mitarbeit legst du selbst fest.</p><label>Note (1–6)</label><select id="manualGrade"><option value="">Noch nicht festgelegt</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><button class="primary" id="saveManual">Mitarbeitsnote speichern</button></div>
+<div class="card"><h2>Einträge im Zeitraum</h2><div id="partEntries"></div></div>
+</section>
+<section id="practice" class="panel">
+<div class="card"><h2>Praxisnote eintragen</h2><label>Schüler</label><select id="practiceStudent"></select><label>Bezeichnung</label><input id="practiceTitle" placeholder="z. B. Geräteturnen, Ausdauer"><label>Note (1–6)</label><select id="practiceGrade"><option value="">Bitte wählen</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><button class="primary" id="addPractice">Praxisnote speichern</button></div>
+<div class="card"><h2>Praxisnoten und Durchschnitt</h2><div id="practiceEntries"></div></div>
+</section>
+<section id="absences" class="panel">
+<div class="card"><h2>Fehlzeit eintragen</h2><label>Schüler</label><select id="absenceStudent"></select><label>Datum</label><input id="absenceDate" type="date"><label>Status</label><select id="absenceStatus"><option value="excused">Entschuldigt</option><option value="unexcused">Unentschuldigt</option></select><label>Notiz (optional)</label><input id="absenceNote" placeholder="z. B. krank"><button class="primary" id="addAbsence">Fehlzeit speichern</button></div>
+<div class="card"><h2>Fehlzeiten im Zeitraum</h2><div id="absenceEntries"></div></div>
+</section>
+<div class="card">
+<h2>Gesamtnote / Zeugnisnote</h2><label>Schüler</label><select id="reportStudent"></select><div id="report"></div>
+<p class="muted">Berechnung: Mitarbeit × ⅔ + Praxisdurchschnitt × ⅓. Fehlzeiten fließen nicht in die Note ein. Es wird auf eine Dezimalstelle gerundet.</p>
+</div>
+<div class="card"><h2>Datensicherung</h2><div class="row"><button id="export" class="primary">Backup herunterladen</button><label class="fit small">Backup einspielen <input type="file" id="backupFile" accept="application/json"></label></div><p class="muted">Sichere regelmäßig eine Backup-Datei und bewahre sie geschützt auf.</p></div>
+<div class="notice">Datenschutz: Die Daten werden lokal im Speicher dieses Browsers abgelegt und nicht absichtlich an einen Server übertragen. Sie sind dadurch aber nicht verschlüsselt und nicht durch Face ID geschützt. Beim Löschen von Safari-Websitedaten können sie verloren gehen. Verwende nur Daten, deren Nutzung nach den Datenschutzvorgaben deiner Schule zulässig ist. Auch Kürzel können personenbezogene Daten sein, wenn sie zugeordnet werden können.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='notenbuch_local_v3';
+let db=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{classes:[],active:null}}catch(e){return {classes:[],active:null}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function cls(){return db.classes.find(c=>c.id===db.active)}
+function period(){return $('periodSelect').value}
+function inPeriod(date,p){if(!date)return false;let d=new Date(date+'T12:00:00'),m=d.getMonth();if(p==='YEAR')return true;if(p==='H1')return m>=7||m===0;return m>=1&&m<=6}
+function arr(o,k){if(!o[k])o[k]=[];return o[k]}
+function selected(id){return $(id).value}
+function getStudent(id){return cls()?.students.find(s=>s.id===id)}
+function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function dateNow(){return new Date().toISOString().slice(0,10)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function symbolValue(s){return {'++':1,'+':2,'0':3,'−':4,'−−':5}[s]}
+function periodData(s){if(!s.data)s.data={};if(!s.data[period()])s.data[period()]={participation:[],manual:'',practice:[],absences:[]};return s.data[period()]}
+function render(){
+ let c=cls();$('classSelect').innerHTML=db.classes.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')||'<option value="">Keine Klasse</option>';
+ if(c)$('classSelect').value=c.id;
+ const ids=['partStudent','practiceStudent','absenceStudent','reportStudent'];
+ ids.forEach(id=>{let old=$(id).value;$(id).innerHTML=(c?.students||[]).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">Keine Schüler</option>';if(c?.students.some(s=>s.id===old))$(id).value=old});
+ $('studentList').innerHTML=(c?.students||[]).map(s=>`<div class="student"><span class="name">${esc(s.name)}</span><button class="small danger" data-del-student="${s.id}">Löschen</button></div>`).join('')||'<p class="muted">Noch keine Schüler angelegt.</p>';
+ renderParticipation();renderPractice();renderAbsences();renderReport();
+}
+function renderParticipation(){
+ let s=getStudent(selected('partStudent'));if(!s){$('partSummary').innerHTML='';$('partEntries').innerHTML='';$('manualGrade').value='';return}
+ let d=periodData(s),entries=d.participation,avg=entries.length?(entries.reduce((a,e)=>a+symbolValue(e.symbol),0)/entries.length).toFixed(2):'–';
+ $('partSummary').innerHTML=`<p>Symbol-Durchschnitt: <span class="grade">${avg}</span></p><p>${['++','+','0','−','−−'].map(sym=>`<span class="pill">${sym}: ${entries.filter(e=>e.symbol===sym).length}</span>`).join('')}</p>`;
+ $('manualGrade').value=d.manual||'';
+ $('partEntries').innerHTML=entries.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · <b>${esc(e.symbol)}</b></span><button class="small danger" data-delete="participation" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Noch keine Einträge.</p>';
+}
+function renderPractice(){
+ let s=getStudent(selected('practiceStudent'));if(!s){$('practiceEntries').innerHTML='';return}
+ let a=periodData(s).practice,avg=a.length?(a.reduce((n,e)=>n+Number(e.grade),0)/a.length).toFixed(2):'–';
+ $('practiceEntries').innerHTML=`<p>Durchschnitt: <span class="grade">${avg}</span> <span class="muted">(${a.length} Noten, gleich gewichtet)</span></p>`+a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${esc(e.title)} · <b>Note ${e.grade}</b></span><button class="small danger" data-delete="practice" data-id="${e.id}">Entfernen</button></div>`).join('');
+}
+function renderAbsences(){
+ let s=getStudent(selected('absenceStudent'));if(!s){$('absenceEntries').innerHTML='';return}
+ let a=periodData(s).absences;
+ $('absenceEntries').innerHTML=a.slice().reverse().map(e=>`<div class="student"><span class="name">${esc(e.date)} · ${e.status==='excused'?'Entschuldigt':'Unentschuldigt'} ${e.note?'· '+esc(e.note):''}</span><button class="small danger" data-delete="absences" data-id="${e.id}">Entfernen</button></div>`).join('')||'<p class="muted">Keine Fehlzeiten eingetragen.</p>';
+}
+function renderReport(){
+ let s=getStudent(selected('reportStudent'));if(!s){$('report').innerHTML='<p class="muted">Bitte zuerst Schüler anlegen.</p>';return}
+ let d=periodData(s),a=d.practice,avg=a.length?a.reduce((n,e)=>n+Number(e.grade),0)/a.length:null,manual=d.manual?Number(d.manual):null;
+ let final=manual!==null&&avg!==null?(manual*2+avg)/3:null;
+ $('report').innerHTML=`<p>Mitarbeitsnote: <b>${manual??'Noch offen'}</b></p><p>Praxisdurchschnitt: <b>${avg===null?'Noch offen':avg.toFixed(2)}</b></p><p>Fehlzeiten: <b>${d.absences.length}</b> (${d.absences.filter(e=>e.status==='unexcused').length} unentschuldigt)</p><p>Zeugnisnote: <span class="grade">${final===null?'–':final.toFixed(1)}</span></p>`;
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))}));
+$('addClass').onclick=()=>{let name=$('newClass').value.trim();if(!name)return;let c={id:makeId(),name,students:[]};db.classes.push(c);db.active=c.id;$('newClass').value='';save()};
+$('classSelect').onchange=e=>{db.active=e.target.value;save()};
+$('addStudent').onclick=()=>{let c=cls(),name=$('newStudent').value.trim();if(!c||!name)return;c.students.push({id:makeId(),name,data:{}});$('newStudent').value='';save()};
+$('importNames').onclick=()=>{let c=cls();if(!c)return;let names=$('bulkNames').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>x.replace(/^\s*\d+[\.\)\-:]\s*/,'').trim()).filter(Boolean);let existing=new Set(c.students.map(s=>s.name.toLocaleLowerCase()));let count=0;names.forEach(name=>{if(!existing.has(name.toLocaleLowerCase())){c.students.push({id:makeId(),name,data:{}});existing.add(name.toLocaleLowerCase());count++}});$('bulkNames').value='';save();alert(count+' Namen übernommen.')};
+document.querySelectorAll('[data-symbol]').forEach(b=>b.onclick=()=>{let s=getStudent(selected('partStudent'));if(!s)return;periodData(s).participation.push({id:makeId(),symbol:b.dataset.symbol,date:dateNow()});save()});
+$('saveManual').onclick=()=>{let s=getStudent(selected('partStudent'));if(!s)return;periodData(s).manual=$('manualGrade').value;save()};
+$('addPractice').onclick=()=>{let s=getStudent(selected('practiceStudent')),grade=$('practiceGrade').value;if(!s||!grade)return;periodData(s).practice.push({id:makeId(),date:dateNow(),title:$('practiceTitle').value.trim()||'Praxis',grade:Number(grade)});$('practiceTitle').value='';$('practiceGrade').value='';save()};
+$('addAbsence').onclick=()=>{let s=getStudent(selected('absenceStudent'));if(!s)return;periodData(s).absences.push({id:makeId(),date:$('absenceDate').value||dateNow(),status:$('absenceStatus').value,note:$('absenceNote').value.trim()});$('absenceNote').value='';save()};
+['partStudent','practiceStudent','absenceStudent','reportStudent','periodSelect'].forEach(id=>$(id).onchange=render);
+document.addEventListener('click',e=>{let d=e.target.closest('[data-delete]');if(d){let s=getStudent(({participation:'partStudent',practice:'practiceStudent',absences:'absenceStudent'})[d.dataset.delete]||'');if(!s)return;let a=periodData(s)[d.dataset.delete];periodData(s)[d.dataset.delete]=a.filter(x=>x.id!==d.dataset.id);save();return}let del=e.target.closest('[data-del-student]');if(del&&confirm('Schüler wirklich löschen?')){let c=cls();c.students=c.students.filter(s=>s.id!==del.dataset.delStudent);save()}});
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='notenbuch-backup-'+dateNow()+'.json';a.click();URL.revokeObjectURL(url)};
+$('backupFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.classes))throw Error();if(confirm('Vorhandene Daten durch Backup ersetzen?')){db=x;save();alert('Backup eingespielt.')}}catch(err){alert('Die Datei ist kein gültiges Notenbuch-Backup.')}e.target.value=''};
+$('absenceDate').value=dateNow();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(!db.classes.length){let c={id:makeId(),name:'Meine Klasse',students:[]};db.classes.push(c);db.active=c.id;localStorage.setItem(KEY,JSON.stringify(db))}
+render();
+</script>
+</body></html>
