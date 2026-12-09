@@ -35,7 +35,7 @@ label{font-size:14px;font-weight:600;display:block;margin-top:6px}.ocr-progress{
 <button class="active" data-tab="students">Klasse</button><button data-tab="participation">Mitarbeit</button><button data-tab="practice">Praxisnoten</button><button data-tab="absences">Fehlzeiten</button>
 </div>
 <section id="students" class="panel active">
-<div class="card"><h2>Klassen verwalten</h2><div class="row"><input id="newClass" placeholder="z. B. 6a"><button class="primary fit" id="addClass">Klasse anlegen</button></div><div class="muted">Die Daten bleiben auf diesem Gerät im Browser gespeichert.</div></div>
+<div class="card"><h2>Klassen verwalten</h2><div class="row"><input id="newClass" placeholder="z. B. 6a"><button class="primary fit" id="addClass">Klasse anlegen</button></div><div class="row" style="margin-top:8px"><button type="button" class="small danger" id="deleteClass">Ausgewählte Klasse löschen</button><button type="button" class="small danger" id="deleteAllClasses">Alle Klassen und Daten löschen</button></div><p class="muted">Die Daten bleiben auf diesem Gerät im Browser gespeichert. Vor dem Löschen bitte über „Backup herunterladen“ sichern.</p></div>
 <div class="card"><h2>Schüler hinzufügen</h2><div class="row"><input id="newStudent" placeholder="Name oder Kürzel"><button class="primary fit" id="addStudent">Hinzufügen</button></div><h3>Klassenliste direkt fotografieren</h3>
 <p class="muted">Fotografiere eine gedruckte oder handschriftliche Liste. Die Texterkennung läuft auf deinem Gerät. Prüfe die erkannten Namen vor dem Übernehmen.</p>
 <label for="classPhoto">Foto aufnehmen oder Bild auswählen</label>
@@ -151,7 +151,32 @@ function renderReport(){
  $('report').innerHTML=`<p>Mitarbeitsnote: <b>${manual??'Noch offen'}</b></p><p>Praxisdurchschnitt: <b>${avg===null?'Noch offen':avg.toFixed(2)}</b></p><p>Fehlzeiten: <b>${d.absences.length}</b> (${d.absences.filter(e=>e.status==='unexcused').length} unentschuldigt)</p><p>Zeugnisnote: <span class="grade">${final===null?'–':final.toFixed(1)}</span></p>`;
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))}));
-$('addClass').onclick=()=>{let name=$('newClass').value.trim();if(!name)return;let c={id:makeId(),name,students:[]};db.classes.push(c);db.active=c.id;$('newClass').value='';save()};
+$('addClass').onclick=()=>{let name=$('newClass').value.trim();if(!name)return;let c={id:makeId(),name,students:[]};db.classes.push(c);db.active=c.id;$('newClass').value='';selectedStudentId='';save()};
+$('deleteClass').onclick=()=>{
+ const c=cls();
+ if(!c){alert('Es ist keine Klasse ausgewählt.');return;}
+ const count=(c.students||[]).length;
+ if(!confirm(`Möchtest du die Klasse „${c.name}“ wirklich löschen?
+
+Dabei werden auch ${count} Schüler und alle zugehörigen Mitarbeitseinträge, Praxisnoten und Fehlzeiten gelöscht.`))return;
+ db.classes=db.classes.filter(item=>item.id!==c.id);
+ db.active=db.classes[0]?.id||null;
+ selectedStudentId=db.classes[0]?.students?.[0]?.id||'';
+ save();
+};
+$('deleteAllClasses').onclick=()=>{
+ if(!db.classes.length){alert('Es sind keine Klassen vorhanden.');return;}
+ const classCount=db.classes.length;
+ const studentCount=db.classes.reduce((n,c)=>n+(c.students||[]).length,0);
+ if(!confirm(`ACHTUNG: Sollen wirklich ALLE ${classCount} Klassen mit insgesamt ${studentCount} Schülern und sämtlichen Noten und Fehlzeiten gelöscht werden?
+
+Diese Aktion kann nicht rückgängig gemacht werden. Bitte vorher ein Backup herunterladen.`))return;
+ const confirmation=prompt('Zur endgültigen Bestätigung bitte ALLE LÖSCHEN eingeben:');
+ if(confirmation!=='ALLE LÖSCHEN'){alert('Nicht gelöscht. Die Eingabe stimmte nicht überein.');return;}
+ db.classes=[];db.active=null;selectedStudentId='';
+ save();
+ alert('Alle Klassen und zugehörigen Daten wurden gelöscht. Du kannst jetzt die Klassen für das neue Schuljahr anlegen.');
+};
 $('classSelect').onchange=e=>{db.active=e.target.value;selectedStudentId=cls()?.students[0]?.id||'';save()};
 $('addStudent').onclick=()=>{let c=cls(),name=$('newStudent').value.trim();if(!c||!name)return;c.students.push({id:makeId(),name,data:{}});$('newStudent').value='';save()};
 $('importNames').onclick=()=>{let c=cls();if(!c)return;let names=$('bulkNames').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>x.replace(/^\s*\d+[\.\)\-:]\s*/,'').trim()).filter(Boolean);let existing=new Set(c.students.map(s=>s.name.toLocaleLowerCase()));let count=0;names.forEach(name=>{if(!existing.has(name.toLocaleLowerCase())){c.students.push({id:makeId(),name,data:{}});existing.add(name.toLocaleLowerCase());count++}});$('bulkNames').value='';save();alert(count+' Namen übernommen.')};
@@ -273,7 +298,6 @@ $('classPhoto').addEventListener('change', async e => {
   }
 });
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-if(!db.classes.length){let c={id:makeId(),name:'Meine Klasse',students:[]};db.classes.push(c);db.active=c.id;localStorage.setItem(KEY,JSON.stringify(db))}
 selectedStudentId=cls()?.students[0]?.id||'';
 render();
 </script>
